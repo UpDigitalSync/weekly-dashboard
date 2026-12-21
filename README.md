@@ -6,7 +6,7 @@ runs it through Claude, and publishes an HTML dashboard to GitHub Pages.
 **Pillars:**
 1. **TikTok** — `@routebites`, `@neuro_dispenza`, `@undermapped` via Apify
 2. **SEO** — triptiplist.com via GA4 Data API
-3. **Knowledge Engine** — X trends via TwitterAPI.io
+3. **Knowledge Engine** — X trends via keyword search
 
 ## Files
 
@@ -32,7 +32,7 @@ variables → Actions** in the GitHub repo for production.
 | `APIFY_TOKEN` | console.apify.com → Settings → Integrations | TikTok scraping |
 | `GA4_PROPERTY_ID` | GA4 → Admin → Property Settings (9-digit number) | triptiplist.com traffic |
 | `GOOGLE_SA_JSON` | Google Cloud → IAM → Service Accounts (download JSON, paste full contents) | GA4 auth |
-| `TWITTER_API_KEY` | twitterapi.io dashboard | X trends scan |
+| `SORSA_API_KEY` | [Sorsa](https://api.sorsa.io/migrate-from-twitterapi-io) | Optional X search. Takes priority over the legacy `TWITTER_API_KEY`. Five potentially billable searches per run with the default queries. |
 | `DEEPSEEK_API_KEY` | platform.deepseek.com/api_keys | DeepSeek synthesis (deepseek-chat, OpenAI-compatible) |
 
 ### GA4 one-time setup
@@ -57,7 +57,7 @@ Raw API responses land in `data/YYYY-MM-DD.json` for debugging.
 The script degrades gracefully — if one source is missing credentials it
 returns an error in that section but the dashboard still renders for the
 others. So you can start with just `APIFY_TOKEN` + `ANTHROPIC_API_KEY` if
-GA4 and TwitterAPI.io aren't ready yet.
+GA4 and X search aren't ready yet.
 
 ## Production deploy
 
@@ -80,6 +80,6 @@ redeploys on push.
 | GitHub Pages | free |
 | Apify TikTok scrape (3 profiles) | ~$0.25–0.50 |
 | GA4 Data API | free |
-| TwitterAPI.io | per current plan |
+| X search | per current plan |
 | DeepSeek API (deepseek-chat, ~1 call/week, ~30K tokens) | ~$0.01 |
 | **Total** | **~$2–3 / month** |
