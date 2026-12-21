@@ -2,7 +2,7 @@
 UpDigitalSync — Weekly Strategy Dashboard Agent.
 
 Fetches data from 3 sources (TikTok via Apify, triptiplist.com via GA4,
-X trends via TwitterAPI.io), runs it through Claude for structured analysis,
+X trends via a configurable search provider), runs it through Claude for structured analysis,
 and renders an HTML dashboard.
 
 Run:  python agent.py
@@ -263,9 +263,10 @@ def _snowflake_to_date(tweet_id: str) -> str:
 
 
 def fetch_x_trends() -> dict:
-    """TwitterAPI.io advanced search across keyword categories."""
-    if not TWITTER_API_KEY:
-        return {"error": "TWITTER_API_KEY not set", "tweets": []}
+    """Search each category once, preferring a separately configured Sorsa key."""
+    sorsa = os.environ.get("SORSA_API_KEY", "").strip()
+    if not sorsa and not TWITTER_API_KEY:
+        return {"error": "No X search key configured", "tweets": []}
 
     base = "https://api.twitterapi.io/twitter/tweet/advanced_search"
     headers = {"X-API-Key": TWITTER_API_KEY}
@@ -274,20 +275,43 @@ def fetch_x_trends() -> dict:
 
     for query in X_QUERIES:
         try:
-            resp = requests.get(
-                base,
-                headers=headers,
-                params={"query": query, "queryType": "Top"},
-                timeout=60,
-            )
+            if sorsa:
+                resp = requests.post(
+                    "https://api.sorsa.io/v3/search-tweets",
+                    headers={"ApiKey": sorsa},
+                    json={"query": query, "order": "popular"},
+                    timeout=60,
+                    allow_redirects=False,
+                )
+            else:
+                resp = requests.get(
+                    base,
+                    headers=headers,
+                    params={"query": query, "queryType": "Top"},
+                    timeout=60,
+                )
             resp.raise_for_status()
             payload = resp.json()
         except Exception as exc:
             print(f"[x] query failed ({query[:40]}...): {exc}", file=sys.stderr)
             continue
 
+        if not isinstance(payload, dict):
+            continue
         tweets = payload.get("tweets") or payload.get("data") or []
+        if not isinstance(tweets, list):
+            continue
         for t in tweets:
+            if not isinstance(t, dict):
+                continue
+            if sorsa:
+                user = t.get("user")
+                if not isinstance(user, dict) or not isinstance(t.get("full_text"), str):
+                    continue
+                if not str(t.get("id", "")).isdigit():
+                    continue
+                t = {**t, "author": {"userName": user.get("username")},
+                     "text": t["full_text"], "likeCount": t.get("likes_count")}
             tid = str(t.get("id") or t.get("id_str") or "")
             if not tid or tid in seen_ids:
                 continue
